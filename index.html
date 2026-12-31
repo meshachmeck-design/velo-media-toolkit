@@ -13,12 +13,16 @@
   <header>
     <div class="header-inner">
       <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Velo</a>
-      <nav aria-label="Main navigation"><a href="/">Downloader</a><a href="/tools">All tools</a><button id="extension" class="outline">Extension</button></nav>
+      <nav aria-label="Main navigation">
+        <div class="nav-modes"><a href="/?mode=video" data-mode="video">Videos</a><a href="/?mode=images" data-mode="images">Photos</a></div>
+        <a class="nav-tools" href="/tools">All tools</a>
+      </nav>
     </div>
   </header>
   <main>
     <section id="video-page" class="workspace" aria-label="Media downloader">
       <div class="download-heading">
+        <div class="hero-brand" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Velo</div>
         <div class="page-heading"><p class="eyebrow">DOWNLOAD</p><h1>Media downloader</h1><p>Save public videos and photos you have permission to download.</p></div>
         <fieldset class="mode-picker">
           <legend>Download type</legend>
@@ -31,7 +35,7 @@
         <div class="input-field">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <label for="url">Paste</label>
-          <input id="url" type="url" required placeholder="Paste a social media link" autocomplete="off" spellcheck="false">
+          <input id="url" type="url" required aria-label="Public media link" placeholder="Paste a video or photo URL" autocomplete="off" spellcheck="false">
           <button type="button" id="paste" class="icon-button" aria-label="Paste from clipboard" title="Paste from clipboard">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/></svg>
           </button>
@@ -78,10 +82,12 @@
       <p class="note">Paste a public post link. Available video quality and images depend on the source.</p>
     </section>
     <section id="tool-page" class="tool-page" hidden>
+      <a id="back-tools" class="back-link" href="/tools" hidden>← All tools</a>
       <div class="page-heading"><p id="tool-category" class="eyebrow"></p><h1 id="tool-title"></h1><p id="tool-description"></p></div>
       <div id="tool-content"></div>
     </section>
   </main>
+  <footer><button id="extension" class="outline">Browser extension</button></footer>
   <dialog id="extension-dialog">
     <h2>Browser Extension</h2>
     <p>Download the extension, extract the ZIP, then open your browser’s extensions page and enable Developer mode.</p>

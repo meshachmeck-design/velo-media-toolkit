@@ -32,6 +32,43 @@ function save(blob, name) {
   a.href = href; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(href), 60000);
 }
+function icon(name) {
+  const paths = {
+    download: 'M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3',
+    image: 'M4 4h16v16H4z M4 16l5-5 4 4 3-3 4 4 M9 8h.01',
+    media: 'M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4',
+    text: 'M4 6h16M4 12h16M4 18h10',
+    convert: 'M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4',
+    arrow: 'M7 17 17 7M8 7h9v9'
+  };
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+  const p = document.createElementNS(svg.namespaceURI, 'path');
+  p.setAttribute('d', paths[name] || paths.arrow); svg.append(p); return svg;
+}
+function fileDrop(form, label, accept, hint) {
+  const wrap = el('div', '', 'field'), title = el('span', label);
+  const zone = el('label', '', 'drop-zone'), file = el('input', '', 'file-input');
+  file.type = 'file'; file.accept = accept; file.required = true;
+  const prompt = el('strong', 'Click to upload or drag and drop'), detail = el('span', hint);
+  zone.append(file, icon('image'), prompt, detail);
+  file.addEventListener('change', () => {
+    prompt.textContent = file.files[0]?.name || 'Click to upload or drag and drop';
+    detail.textContent = file.files[0] ? 'Click to choose another file' : hint;
+  });
+  for (const event of ['dragenter','dragover']) zone.addEventListener(event, e => {
+    e.preventDefault(); zone.classList.add('dragging');
+  });
+  for (const event of ['dragleave','drop']) zone.addEventListener(event, e => {
+    e.preventDefault(); zone.classList.remove('dragging');
+  });
+  zone.addEventListener('drop', e => {
+    if (e.dataTransfer.files.length) {
+      file.files = e.dataTransfer.files; file.dispatchEvent(new Event('change'));
+    }
+  });
+  wrap.append(title, zone); form.append(wrap); return file;
+}
 async function request(url, options) {
   const res = await fetch(url, options);
   if (!res.ok) {
@@ -45,15 +82,31 @@ function catalog() {
   $('tool-title').textContent = 'All tools';
   $('tool-description').textContent = 'Choose a downloader or converter to get started.';
   const search = el('input'); search.type = 'search'; search.placeholder = 'Search tools…'; search.setAttribute('aria-label', 'Search tools');
-  content.append(search);
+  const toolbar = el('div', '', 'catalog-toolbar'), filters = el('div', '', 'catalog-filters');
+  toolbar.append(search, filters); content.append(toolbar);
   const grid = el('div', '', 'tool-grid'); content.append(grid);
   const entries = [{ path: '/', title: 'Media downloader', category: 'Download', description: 'Save public videos and images from supported platforms.' }, ...tools];
+  let category = 'All';
+  for (const name of ['All','Download','Images','Media','Text']) {
+    const b = el('button', name, 'filter-chip'); b.type = 'button';
+    b.setAttribute('aria-pressed', String(name === category));
+    b.addEventListener('click', () => {
+      category = name;
+      for (const chip of filters.children) chip.setAttribute('aria-pressed', String(chip === b));
+      show();
+    });
+    filters.append(b);
+  }
   function show() {
     grid.replaceChildren();
     const q = search.value.toLowerCase().trim();
-    for (const item of entries.filter(t => (t.title + ' ' + t.category + ' ' + t.description).toLowerCase().includes(q))) {
+    for (const item of entries.filter(t => (category === 'All' || t.category === category) &&
+      (t.title + ' ' + t.category + ' ' + t.description).toLowerCase().includes(q))) {
       const card = el('a', '', 'tool-card'); card.href = item.path;
-      card.append(el('span', item.category, 'eyebrow'), el('strong', item.title), el('span', item.description));
+      const top = el('div', '', 'card-top');
+      top.append(el('span', item.category.toUpperCase(), 'category-badge'),
+        icon(({ Download: 'download', Images: 'image', Media: 'media', Text: 'text' })[item.category]));
+      card.append(top, el('strong', item.title), el('span', item.description));
       grid.append(card);
     }
     if (!grid.children.length) grid.append(el('p', 'No matching tools.'));
@@ -90,15 +143,18 @@ function photos() {
   content.append(el('p', 'Public access varies by platform. Private posts and sign-in restrictions are unsupported.', 'help'));
 }
 function imageTool() {
-  const form = el('form', '', 'tool-form'), file = el('input');
-  file.type = 'file'; file.accept = 'image/*'; file.required = true;
+  const form = el('form', '', 'tool-form');
+  const file = fileDrop(form, 'Image file', tool.from ? '.' + tool.from : 'image/*',
+    (tool.from ? tool.from.toUpperCase() : 'Image') + ' files supported (up to 20 MB)');
   const formats = select([['png','PNG'],['jpg','JPG'],['webp','WebP']], tool.to || 'png');
   const go = button('Convert image', 'submit');
-  form.append(field('Image file', file), field('Output format', formats), go); content.append(form);
+  form.append(field('Output format', formats), go); content.append(form);
   const report = message(content);
   content.append(el('p', 'Conversion happens in your browser. Animated images use the first frame. JPG uses a white background.', 'help'));
   form.addEventListener('submit', async e => {
     e.preventDefault(); const f = file.files[0]; if (!f) return;
+    if (f.size > 20 * 1024 * 1024) return report('Image exceeds the 20 MB limit.', true);
+    if (tool.from && !f.name.toLowerCase().endsWith('.' + tool.from)) return report('Choose a ' + tool.from.toUpperCase() + ' file.', true);
     const href = URL.createObjectURL(f), image = new Image(); go.disabled = true; report('Converting…');
     try {
       image.src = href; await image.decode();
@@ -116,11 +172,12 @@ function imageTool() {
   });
 }
 function mediaTool() {
-  const form = el('form', '', 'tool-form'), file = el('input'); file.type = 'file'; file.required = true;
-  if (tool.from) file.accept = '.' + tool.from;
+  const form = el('form', '', 'tool-form');
+  const file = fileDrop(form, 'Audio or video file', tool.from ? '.' + tool.from : 'audio/*,video/*',
+    (tool.from ? tool.from.toUpperCase() : 'Audio or video') + ' files supported (up to 32 MB)');
   const format = select(['mp3','wav','flac','ogg','m4a','aac','mp4','webm','mkv','mov','gif'].map(x => [x,x.toUpperCase()]), tool.to || 'mp3');
   const go = button('Convert file', 'submit');
-  form.append(field('Audio or video file', file), field('Output format', format), go); content.append(form);
+  form.append(field('Output format', format), go); content.append(form);
   const report = message(content);
   content.append(el('p', 'Files are sent to the server for conversion. Limit 32 MB and 10 minutes of output. Video formats require a video stream.', 'help'));
   form.addEventListener('submit', async e => {
@@ -137,18 +194,43 @@ function mediaTool() {
 }
 function textTool() {
   const form = el('form', '', 'tool-form'), input = el('textarea'), output = el('textarea');
-  input.placeholder = 'Paste your text here'; input.rows = 9; output.rows = 9; output.readOnly = true;
+  input.placeholder = 'Enter text here…'; input.rows = 6; output.rows = 6; output.readOnly = true;
+  output.placeholder = 'Transformed output will appear here…';
   let direction;
   if (['base64','url'].includes(tool.operation)) {
-    direction = select([['encode','Encode'],['decode','Decode']]); form.append(field('Direction', direction));
+    const group = el('fieldset', '', 'direction-field'), legend = el('legend', 'Direction');
+    const segments = el('div', '', 'direction-segments');
+    direction = { value: 'decode' };
+    for (const value of ['decode','encode']) {
+      const label = el('label'), radio = el('input'); radio.type = 'radio'; radio.name = 'direction'; radio.value = value;
+      radio.checked = value === direction.value;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        direction.value = value;
+        input.placeholder = 'Enter text to ' + value + '…';
+      });
+      label.append(radio, el('span', value[0].toUpperCase() + value.slice(1))); segments.append(label);
+    }
+    input.placeholder = 'Enter text to decode…';
+    group.append(legend, segments); form.append(group);
   }
   const go = button('Transform', 'submit'), copy = el('button', 'Copy output', 'outline'); copy.type = 'button';
   const actions = el('div', '', 'tool-actions'); actions.append(go, copy);
-  form.append(field('Input', input), actions, field('Output', output)); content.append(form);
+  const inputField = el('div', '', 'field'), inputHead = el('div', '', 'field-heading'), controls = el('div', '', 'field-controls');
+  const paste = el('button', 'Paste'), clear = el('button', 'Clear'); paste.type = clear.type = 'button';
+  paste.addEventListener('click', async () => {
+    try { input.value = await navigator.clipboard.readText(); input.focus(); }
+    catch { report('Clipboard access is unavailable. Use Ctrl+V to paste.', true); input.focus(); }
+  });
+  clear.addEventListener('click', () => { input.value = output.value = ''; report(''); input.focus(); });
+  controls.append(paste, clear); inputHead.append(el('span', 'Input'), controls);
+  input.setAttribute('aria-label', 'Input'); output.setAttribute('aria-label', 'Output');
+  inputField.append(inputHead, input);
+  form.append(inputField, actions, field('Output', output)); content.append(form);
   const report = message(content);
   form.addEventListener('submit', e => {
     e.preventDefault();
-    try { output.value = transformText(tool.operation, input.value, direction?.value); report('Done.'); }
+    try { output.value = transformText(tool.operation, input.value, direction?.value); report('Done. All transformations run locally in your browser.'); }
     catch (err) { output.value = ''; report(err.message || 'Invalid input.', true); }
   });
   copy.addEventListener('click', async () => {
@@ -160,6 +242,7 @@ if (path !== '/') {
   $('video-page').hidden = true; $('tool-page').hidden = false;
   if (path === '/tools') catalog();
   else if (tool) {
+    $('back-tools').hidden = false;
     $('tool-category').textContent = tool.category.toUpperCase();
     $('tool-title').textContent = tool.title; $('tool-description').textContent = tool.description;
     ({ photos, image: imageTool, media: mediaTool, text: textTool })[tool.kind]();

@@ -146,7 +146,19 @@ $('form').addEventListener('submit', async event => {
 $('url').addEventListener('input', () => {
   if (!busy) { clearResults(); status(); }
 });
-for (const input of modes) input.addEventListener('change', () => { clearResults(); status(); });
+function syncNavigation() {
+  for (const link of document.querySelectorAll('[data-mode]')) {
+    if (location.pathname === '/' && link.dataset.mode === mode()) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+}
+for (const input of modes) input.addEventListener('change', () => { clearResults(); status(); syncNavigation(); });
+for (const link of document.querySelectorAll('[data-mode]')) link.addEventListener('click', event => {
+  if (location.pathname !== '/' || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const input = modes.find(item => item.value === link.dataset.mode);
+  if (input && !busy) { input.checked = true; input.dispatchEvent(new Event('change')); }
+});
 $('paste').addEventListener('click', async () => {
   try {
     const value = await navigator.clipboard.readText();
@@ -180,4 +192,5 @@ const params = new URLSearchParams(location.search), initial = params.get('url')
 if (initial) $('url').value = initial;
 const initialMode = params.get('mode');
 if (initialMode) for (const input of modes) if (input.value === initialMode) input.checked = true;
-if (initial || initialMode) history.replaceState(null, '', '/');
+if (initial) history.replaceState(null, '', initialMode ? '/?mode=' + encodeURIComponent(initialMode) : '/');
+syncNavigation();
