@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Velo Video Downloader","version":"1.0.0","description":"Open the current video link in your local Velo app.","permissions":["activeTab"],"action":{"default_title":"Open video in Velo"},"background":{"service_worker":"background.js"}}
