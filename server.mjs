@@ -83,6 +83,31 @@ function run(args, timeout = 120000) {
     });
   });
 }
+function dailymotionInfo(url) {
+  const u = new URL(url);
+  const id = u.hostname === 'dai.ly' ? u.pathname.split('/')[1] : u.pathname.match(/\/video\/([A-Za-z0-9]+)/)?.[1];
+  if (!id || !/^[A-Za-z0-9]{5,30}$/.test(id)) throw Error('Use a Dailymotion video link.');
+  return new Promise((resolve, reject) => {
+    const child = spawn(python, [path.join(root, 'dailymotion.py'), id], { windowsHide: true, cwd: root });
+    let out = '';
+    const timer = setTimeout(() => { child.kill(); reject(Error('Dailymotion took too long to respond.')); }, 45000);
+    child.stdout.on('data', b => {
+      out += b.toString();
+      if (out.length > 2_000_000) { child.kill(); reject(Error('Source response is too large.')); }
+    });
+    child.stderr.resume();
+    child.on('error', e => { clearTimeout(timer); reject(e); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0) return reject(Error('Dailymotion is unavailable.'));
+      try {
+        const info = JSON.parse(out);
+        if (info.error) return reject(Error(info.error));
+        resolve(out);
+      } catch { reject(Error('Dailymotion returned an invalid response.')); }
+    });
+  });
+}
 let ffmpegPromise;
 function ffmpegLocation() {
   if (process.env.VELO_FFMPEG) return process.env.VELO_FFMPEG;
@@ -122,7 +147,13 @@ async function getInfo(url, platform) {
   active++;
   const promise = (async () => {
     try {
-      const raw = await run(['--no-check-formats', '--dump-single-json', '--skip-download', '--', url], 45000);
+      let raw;
+      try {
+        raw = await run(['--no-check-formats', '--dump-single-json', '--skip-download', '--', url], 45000);
+      } catch (error) {
+        if (platform !== 'Dailymotion' || !/No video formats found/i.test(error.message)) throw error;
+        raw = await dailymotionInfo(url);
+      }
       const info = JSON.parse(raw);
       if (info._type === 'playlist' || !Array.isArray(info.formats) || info.extractor_key === 'Generic')
         throw Error('This link does not resolve to a supported single video.');
@@ -164,7 +195,7 @@ async function getInfo(url, platform) {
       const author = info.channel || info.uploader || '';
       const result = { id, ...videoTitle({ ...info, platform }), author: /@/.test(author) ? '' : author, platform,
         thumbnail: thumbSource ? '/api/thumb/' + id : null, duration: info.duration || null, heights, formats, audio };
-      sessions.set(id, { url, heights, audio, thumbnail: thumbSource, time: Date.now(), result,
+      sessions.set(id, { url, platform, heights, audio, thumbnail: thumbSource, time: Date.now(), result,
         raw: Buffer.byteLength(raw) <= 3_000_000 ? raw : null });
       return result;
     } finally { active--; pendingInfo.delete(url); }
@@ -331,6 +362,12 @@ const server = http.createServer(async (req, res) => {
         } catch {
           // Stream URLs may have expired. Refresh them from the source.
         }
+      }
+      if (!usedCache && session.platform === 'Dailymotion') {
+        const infoFile = path.join(dir, 'refreshed.json');
+        await writeFile(infoFile, await dailymotionInfo(session.url), 'utf8');
+        await run([...options, '--no-simulate', '--load-info-json', infoFile], 15 * 60_000);
+        usedCache = true;
       }
       if (!usedCache) await run([...options, '--', session.url], 15 * 60_000);
       const ext = isAudio ? 'mp3' : 'mp4';

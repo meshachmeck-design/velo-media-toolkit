@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
 WORKDIR /app
 COPY index.html style.css app.js tools.js catalog.mjs text-tools.mjs server.mjs metadata.mjs photos.mjs sources.mjs convert.mjs limits.mjs favicon.svg extension.zip ./
 COPY icons ./icons
+COPY dailymotion.py ./
 ENV VELO_PYTHON=/opt/velo-venv/bin/python VELO_FFMPEG=/usr/bin/ffmpeg
 USER node
 CMD ["node", "server.mjs"]
