@@ -11,6 +11,7 @@ import { fetchPhotos, fetchImage, pageUrl } from './photos.mjs';
 import { convertMedia, mediaTargets } from './convert.mjs';
 import { tools } from './catalog.mjs';
 import { createLimiter } from './limits.mjs';
+import { sources as allowed } from './sources.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const python = process.env.VELO_PYTHON || path.join(root, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -45,20 +46,6 @@ for (const [url, file, type] of [
   assets.set(url, { data, type, etag });
 }
 let active = 0;
-const allowed = {
-  'youtube.com': 'YouTube', 'www.youtube.com': 'YouTube', 'm.youtube.com': 'YouTube', 'youtu.be': 'YouTube',
-  'instagram.com': 'Instagram', 'www.instagram.com': 'Instagram',
-  'facebook.com': 'Facebook', 'www.facebook.com': 'Facebook', 'm.facebook.com': 'Facebook', 'fb.watch': 'Facebook',
-  'tiktok.com': 'TikTok', 'www.tiktok.com': 'TikTok', 'vm.tiktok.com': 'TikTok', 'vt.tiktok.com': 'TikTok',
-  'x.com': 'X / Twitter', 'www.x.com': 'X / Twitter', 'twitter.com': 'X / Twitter', 'www.twitter.com': 'X / Twitter',
-  'vimeo.com': 'Vimeo', 'www.vimeo.com': 'Vimeo', 'player.vimeo.com': 'Vimeo',
-  'pinterest.com': 'Pinterest', 'www.pinterest.com': 'Pinterest', 'pin.it': 'Pinterest',
-  'reddit.com': 'Reddit', 'www.reddit.com': 'Reddit', 'old.reddit.com': 'Reddit', 'v.redd.it': 'Reddit',
-  'twitch.tv': 'Twitch', 'www.twitch.tv': 'Twitch', 'clips.twitch.tv': 'Twitch',
-  'dailymotion.com': 'Dailymotion', 'www.dailymotion.com': 'Dailymotion', 'dai.ly': 'Dailymotion',
-  'archive.org': 'Internet Archive', 'www.archive.org': 'Internet Archive',
-  'bsky.app': 'Bluesky', 'bilibili.com': 'Bilibili', 'www.bilibili.com': 'Bilibili', 'b23.tv': 'Bilibili'
-};
 function sourceUrl(value) {
   if (typeof value !== 'string' || value.length > 2048) throw Error('Enter a valid video URL.');
   let u;
@@ -255,6 +242,10 @@ const server = http.createServer(async (req, res) => {
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");
     if (req.method === 'GET') {
+      if (pathname === '/download/photos') {
+        res.writeHead(302, { Location: '/?mode=images', 'Cache-Control': 'no-store' });
+        return res.end();
+      }
       if (pathname === '/api/health') return json(res, 200, { ok: true });
       const photo = pathname.match(/^\/api\/photo\/([a-f0-9-]{36})\/(\d{1,2})$/);
       if (photo) {

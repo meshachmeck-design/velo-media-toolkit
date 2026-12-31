@@ -1,5 +1,5 @@
 export const tools = [
-  { path: '/download/photos', title: 'Social photo downloader', category: 'Download', kind: 'photos', description: 'Save public photos from Instagram, TikTok and Facebook posts.' },
+  { path: '/download/photos', title: 'Social photo downloader', category: 'Download', kind: 'photos', description: 'Find public images from supported social posts in the shared downloader.' },
   { path: '/convert/image', title: 'Image converter', category: 'Images', kind: 'image', description: 'Convert images to PNG, JPG or WebP in your browser.' },
   ...[['png','jpg'],['jpg','png'],['png','webp'],['webp','png'],['webp','jpg'],['jpg','webp']].map(([from,to]) => ({
     path: '/convert/' + from + '-to-' + to, title: from.toUpperCase() + ' to ' + to.toUpperCase(),

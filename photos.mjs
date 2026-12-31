@@ -1,14 +1,15 @@
+import { sources } from './sources.mjs';
+
 // Only public pages and platform-owned image CDNs are accepted.
-const pageHosts = new Set(['instagram.com','www.instagram.com','tiktok.com','www.tiktok.com',
-  'm.tiktok.com','vm.tiktok.com','vt.tiktok.com','facebook.com','www.facebook.com',
-  'm.facebook.com','fb.watch','web.facebook.com']);
 const cdns = ['cdninstagram.com','fbcdn.net','fbsbx.com','tiktokcdn.com','tiktokcdn-us.com',
-  'tiktokcdn-eu.com','tiktokv.com','ibytedtos.com','byteimg.com','muscdn.com','pstatp.com'];
+  'tiktokcdn-eu.com','tiktokv.com','ibytedtos.com','byteimg.com','muscdn.com','pstatp.com',
+  'pinimg.com','twimg.com','redd.it','redditmedia.com','bsky.app','bsky.network',
+  'vimeocdn.com','dmcdn.net','biliimg.com','hdslb.com','archive.org','jtvnw.net'];
 export function pageUrl(value) {
   let u;
   try { u = new URL(value); } catch { throw Error('Enter a full social post URL.'); }
   if (!['http:','https:'].includes(u.protocol) || u.username || u.password || u.port ||
-      !pageHosts.has(u.hostname) || u.pathname === '/') throw Error('Use an Instagram, TikTok or Facebook post link.');
+      !Object.hasOwn(sources, u.hostname) || u.pathname === '/') throw Error('Use a supported platform’s public post link.');
   u.protocol = 'https:'; u.hash = '';
   return u.href;
 }
@@ -23,7 +24,7 @@ function decodeHtml(s) {
   return s.replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'")
     .replace(/&#(\d+);/g, (_,n) => Number(n) <= 0x10ffff ? String.fromCodePoint(Number(n)) : '');
 }
-export function extractPhotos(html) {
+export function extractPhotos(html, videoPage = false) {
   const found = [];
   const add = v => { const url = imageUrl(typeof v === 'string' ? decodeHtml(v) : ''); if (url && !found.includes(url)) found.push(url); };
   // Collect only post image structures, avoiding profile avatars and unrelated recommendations.
@@ -33,7 +34,23 @@ export function extractPhotos(html) {
       for (const image of o.imagePost.images) add(image?.imageURL?.urlList?.[0]);
     }
     if (Array.isArray(o.carousel_media)) {
-      for (const item of o.carousel_media) if (!item.video_versions) add(item.image_versions2?.candidates?.[0]?.url || item.display_url);
+      for (const item of o.carousel_media) if (!item.video_versions) {
+        const candidates = item.image_versions2?.candidates || [];
+        const best = candidates.reduce((a, b) => (b.width || 0) > (a?.width || 0) ? b : a, null);
+        add(best?.url || item.display_url);
+      }
+    }
+    if (Array.isArray(o.mediaDetails)) {
+      for (const item of o.mediaDetails) if (item.type === 'photo') add(item.media_url_https);
+    }
+    if (Array.isArray(o.images)) {
+      for (const item of o.images) if (item?.fullsize && item?.thumb) add(item.fullsize);
+    }
+    if (o.gallery_data?.items && o.media_metadata) {
+      for (const item of o.gallery_data.items) {
+        const media = o.media_metadata[item.media_id];
+        if (media?.e === 'Image') add(media.s?.u);
+      }
     }
     if (o.__typename === 'GraphImage') add(o.display_url);
     if (o.edge_sidecar_to_children?.edges) {
@@ -48,15 +65,25 @@ export function extractPhotos(html) {
     }
   }
   if (!found.length) {
+    const meta = {};
     for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
       const attrs = Object.fromEntries([...tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)].map(m => [m[1].toLowerCase(), m[2] ?? m[3]]));
-      if (['og:image','og:image:secure_url','twitter:image'].includes(attrs.property || attrs.name)) { add(attrs.content); if (found.length) break; }
+      if (attrs.property || attrs.name) meta[attrs.property || attrs.name] = attrs.content;
+    }
+    // A video poster is not a photo. Use social previews only for image posts.
+    const video = Object.keys(meta).some(k => k.startsWith('og:video') || k === 'twitter:player') ||
+      /video|movie/i.test(meta['og:type'] || '') || /player|video/i.test(meta['twitter:card'] || '');
+    if (!video && !videoPage) for (const key of ['og:image:secure_url','og:image','twitter:image']) {
+      add(meta[key]); if (found.length) break;
     }
   }
   return found.slice(0, 20);
 }
 export async function fetchPhotos(value) {
   let url = pageUrl(value);
+  const platform = sources[new URL(url).hostname];
+  if (platform === 'YouTube' || platform === 'Twitch' || platform === 'Dailymotion' || platform === 'Vimeo')
+    throw Error('This source supports video downloads in Velo. No photo posts are available here.');
   for (let i = 0; i < 6; i++) {
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15000),
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Velo/1.0)', Accept: 'text/html' } });
@@ -64,6 +91,7 @@ export async function fetchPhotos(value) {
       const location = response.headers.get('location');
       if (!location) break;
       url = pageUrl(new URL(location, url).href);
+      if (sources[new URL(url).hostname] !== platform) throw Error('The post redirected outside its platform.');
       continue;
     }
     if (!response.ok) throw Error('The platform blocked access to this post.');
@@ -73,13 +101,14 @@ export async function fetchPhotos(value) {
       if (size > 5_000_000) throw Error('The post response is too large.');
       chunks.push(chunk);
     }
-    const photos = extractPhotos(Buffer.concat(chunks).toString('utf8'));
+    const html = Buffer.concat(chunks).toString('utf8');
+    const photos = extractPhotos(html, /\/(?:reels?|videos?|shorts)\//i.test(new URL(url).pathname));
     if (!photos.length) throw Error('No public photos were found. The post may require sign-in or block access.');
     return photos;
   }
   throw Error('The post redirected too many times.');
 }
-export async function fetchImage(value) {
+async function fetchImageUrl(value) {
   let url = imageUrl(value);
   for (let i = 0; url && i < 4; i++) {
     const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
@@ -97,4 +126,16 @@ export async function fetchImage(value) {
     return { data: Buffer.concat(chunks), type };
   }
   throw Error('The image is unavailable.');
+}
+export async function fetchImage(value) {
+  const checked = imageUrl(value);
+  if (!checked) throw Error('The image is unavailable.');
+  const u = new URL(checked);
+  // Pinterest often supplies a resized preview. Prefer the original when served.
+  if ((u.hostname === 'pinimg.com' || u.hostname.endsWith('.pinimg.com')) &&
+      /^\/(?:\d+x|\d+x\d+|originals)\//.test(u.pathname) && !u.pathname.startsWith('/originals/')) {
+    u.pathname = u.pathname.replace(/^\/[^/]+\//, '/originals/');
+    try { return await fetchImageUrl(u.href); } catch {}
+  }
+  return fetchImageUrl(checked);
 }

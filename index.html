@@ -13,17 +13,25 @@
   <header>
     <div class="header-inner">
       <a class="brand" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Velo</a>
-      <nav aria-label="Main navigation"><a href="/">Video</a><a href="/download/photos">Photos</a><a href="/tools">All tools</a><button id="extension" class="outline">Extension</button></nav>
+      <nav aria-label="Main navigation"><a href="/">Downloader</a><a href="/tools">All tools</a><button id="extension" class="outline">Extension</button></nav>
     </div>
   </header>
   <main>
-    <section id="video-page" class="workspace" aria-label="Video downloader">
-      <div class="page-heading"><p class="eyebrow">DOWNLOAD</p><h1>Video downloader</h1><p>Save videos you have permission to download.</p></div>
+    <section id="video-page" class="workspace" aria-label="Media downloader">
+      <div class="download-heading">
+        <div class="page-heading"><p class="eyebrow">DOWNLOAD</p><h1>Media downloader</h1><p>Save public videos and photos you have permission to download.</p></div>
+        <fieldset class="mode-picker">
+          <legend>Download type</legend>
+          <label><input type="radio" name="mode" value="video"><span>Video</span></label>
+          <label><input type="radio" name="mode" value="images"><span>Images</span></label>
+          <label><input type="radio" name="mode" value="both" checked><span>Video + Images</span></label>
+        </fieldset>
+      </div>
       <form id="form" class="input-wrap">
         <div class="input-field">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <label for="url">Paste</label>
-          <input id="url" type="url" required placeholder="Paste a video URL" autocomplete="off" spellcheck="false">
+          <input id="url" type="url" required placeholder="Paste a social media link" autocomplete="off" spellcheck="false">
           <button type="button" id="paste" class="icon-button" aria-label="Paste from clipboard" title="Paste from clipboard">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="4" rx="1"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2"/></svg>
           </button>
@@ -42,6 +50,11 @@
           <button id="selected" class="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 17v3h16v-3"/></svg> <span id="selected-label">Download MP4</span></button>
         </div>
       </article>
+      <section id="image-results" hidden aria-label="Photo results">
+        <h2>Images</h2>
+        <p id="image-status" role="status"></p>
+        <div id="image-gallery" class="photo-grid"></div>
+      </section>
       <div class="platforms" aria-label="Supported platforms">
         <span><img src="/icons/instagram-mono.svg" alt=""> Instagram</span>
         <span><img src="/icons/tiktok.svg" alt=""> TikTok</span>
@@ -62,7 +75,7 @@
           </div>
         </details>
       </div>
-      <p class="note">Paste a public video or downloadable film link to check available formats.</p>
+      <p class="note">Paste a public post link. Available video quality and images depend on the source.</p>
     </section>
     <section id="tool-page" class="tool-page" hidden>
       <div class="page-heading"><p id="tool-category" class="eyebrow"></p><h1 id="tool-title"></h1><p id="tool-description"></p></div>

@@ -1,6 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
 let media = null, selected = null, busy = false, requestId = 0;
+const modes = [...document.querySelectorAll('input[name="mode"]')];
+const mode = () => modes.find(input => input.checked)?.value || 'both';
 function status(message = '', error = false, loading = false) {
   $('status-text').textContent = message;
   $('status').hidden = !message;
@@ -10,6 +12,7 @@ function status(message = '', error = false, loading = false) {
 function setBusy(value) {
   busy = value;
   for (const id of ['submit', 'selected', 'url', 'paste']) $(id).disabled = value;
+  for (const input of modes) input.disabled = value;
 }
 async function post(path, data) {
   const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
@@ -74,22 +77,76 @@ function render(data) {
   $('selected-label').textContent = selected === 'mp3' ? 'Download MP3' : 'Download MP4';
   $('result').hidden = false;
 }
+const imageUrls = new Set();
+function clearResults() {
+  media = null; selected = null; $('result').hidden = true; $('image-results').hidden = true;
+  $('image-gallery').replaceChildren(); $('image-status').textContent = '';
+  for (const url of imageUrls) URL.revokeObjectURL(url);
+  imageUrls.clear();
+}
+async function findVideo(url) {
+  const response = await post('/api/info', { url });
+  return response.json();
+}
+async function findImages(url) {
+  const response = await post('/api/photos', { url });
+  return response.json();
+}
+async function showImages(urls) {
+  const gallery = $('image-gallery'), report = $('image-status');
+  let loaded = 0;
+  for (const url of urls) {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) continue;
+      const blob = await response.blob(), href = URL.createObjectURL(blob);
+      imageUrls.add(href);
+      const card = document.createElement('div'), img = document.createElement('img'), link = document.createElement('a');
+      card.className = 'photo-card'; img.src = href; img.alt = 'Post image ' + (loaded + 1);
+      link.className = 'outline'; link.href = href;
+      link.download = 'velo-image-' + (loaded + 1) + '.' + ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' }[blob.type] || 'jpg');
+      link.textContent = 'Download image'; card.append(img, link); gallery.append(card); loaded++;
+      report.textContent = 'Loaded ' + loaded + ' of ' + urls.length + ' images…';
+    } catch { /* A source CDN may expire or block a request. */ }
+  }
+  report.textContent = loaded ? loaded + ' image(s) ready' + (loaded < urls.length ? '. Some images were unavailable.' : '.') :
+    'Images could not be retrieved. The source may require sign-in.';
+}
 $('form').addEventListener('submit', async event => {
   event.preventDefault();
   if (busy) return;
-  media = null; selected = null; $('result').hidden = true;
+  clearResults();
   const id = ++requestId;
-  setBusy(true); status('Checking video and available formats…', false, true);
+  const url = $('url').value.trim(), type = mode();
+  setBusy(true); status('Checking the source…', false, true);
   try {
-    const response = await post('/api/info', { url: $('url').value.trim() });
-    const data = await response.json();
-    if (id === requestId) { render(data); status(); }
+    const [video, images] = await Promise.allSettled([
+      type !== 'images' ? findVideo(url) : Promise.resolve(null),
+      type !== 'video' ? findImages(url) : Promise.resolve(null)
+    ]);
+    if (id !== requestId) return;
+    const messages = [];
+    if (type !== 'images') {
+      if (video.status === 'fulfilled' && video.value) render(video.value);
+      else messages.push('Video unavailable. ' + (video.reason?.message || 'No video was found.'));
+    }
+    if (type !== 'video') {
+      $('image-results').hidden = false;
+      if (images.status === 'fulfilled' && images.value?.photos?.length) {
+        $('image-status').textContent = 'Loading images…';
+        await showImages(images.value.photos);
+      } else {
+        $('image-status').textContent = images.reason?.message || 'No public images were found.';
+      }
+    }
+    status(messages.join(' '), !!messages.length);
   } catch (e) { status(e.message, true); }
   finally { setBusy(false); }
 });
 $('url').addEventListener('input', () => {
-  if (!busy) { media = null; selected = null; $('result').hidden = true; status(); }
+  if (!busy) { clearResults(); status(); }
 });
+for (const input of modes) input.addEventListener('change', () => { clearResults(); status(); });
 $('paste').addEventListener('click', async () => {
   try {
     const value = await navigator.clipboard.readText();
@@ -119,5 +176,8 @@ async function download(format) {
 $('selected').addEventListener('click', () => download(selected));
 $('extension').addEventListener('click', () => $('extension-dialog').showModal());
 $('close').addEventListener('click', () => $('extension-dialog').close());
-const initial = new URLSearchParams(location.search).get('url');
-if (initial) { $('url').value = initial; history.replaceState(null, '', '/'); }
+const params = new URLSearchParams(location.search), initial = params.get('url');
+if (initial) $('url').value = initial;
+const initialMode = params.get('mode');
+if (initialMode) for (const input of modes) if (input.value === initialMode) input.checked = true;
+if (initial || initialMode) history.replaceState(null, '', '/');

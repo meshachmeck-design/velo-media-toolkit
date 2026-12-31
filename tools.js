@@ -47,7 +47,7 @@ function catalog() {
   const search = el('input'); search.type = 'search'; search.placeholder = 'Search tools…'; search.setAttribute('aria-label', 'Search tools');
   content.append(search);
   const grid = el('div', '', 'tool-grid'); content.append(grid);
-  const entries = [{ path: '/', title: 'Video downloader', category: 'Download', description: 'Save videos from supported platforms.' }, ...tools];
+  const entries = [{ path: '/', title: 'Media downloader', category: 'Download', description: 'Save public videos and images from supported platforms.' }, ...tools];
   function show() {
     grid.replaceChildren();
     const q = search.value.toLowerCase().trim();

@@ -10,7 +10,7 @@ Open **All tools** to search the catalog. It includes dedicated PNG, JPG and Web
 
 Image and text tools run in the browser. Media conversion uses the server and accepts files up to 32 MB. Output is limited to 10 minutes and 100 MB. Video conversions require a video stream. Animated images are converted using the first frame.
 
-The photo downloader accepts public Instagram, TikTok and Facebook post links. It reads publicly exposed post metadata and may return only a preview. Platforms can block requests or require sign-in. Private posts and account cookies are unsupported. Video downloads use yt-dlp and FFmpeg. Use these tools only for content you own or have permission to save.
+The main downloader accepts a single public link and offers Video, Images, and Video + Images modes. Video results default to the highest available resolution. Image extraction supports publicly exposed post images from sources including Instagram, TikTok, Facebook, Pinterest, Reddit, X and Bluesky. Some sources provide only video or expose only a preview. Platforms can block requests or require sign-in. Private posts and account cookies are unsupported. Video downloads use yt-dlp and FFmpeg. Use these tools only for content you own or have permission to save.
 
 ## Run on Windows
 

@@ -9,6 +9,7 @@
 !server.mjs
 !metadata.mjs
 !photos.mjs
+!sources.mjs
 !convert.mjs
 !limits.mjs
 !favicon.svg

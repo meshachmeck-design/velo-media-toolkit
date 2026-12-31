@@ -4,7 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 python3
     && /opt/velo-venv/bin/pip install --no-cache-dir --upgrade 'yt-dlp[default]' \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY index.html style.css app.js tools.js catalog.mjs text-tools.mjs server.mjs metadata.mjs photos.mjs convert.mjs limits.mjs favicon.svg extension.zip ./
+COPY index.html style.css app.js tools.js catalog.mjs text-tools.mjs server.mjs metadata.mjs photos.mjs sources.mjs convert.mjs limits.mjs favicon.svg extension.zip ./
 COPY icons ./icons
 ENV VELO_PYTHON=/opt/velo-venv/bin/python VELO_FFMPEG=/usr/bin/ffmpeg
 USER node

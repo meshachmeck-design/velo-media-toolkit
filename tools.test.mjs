@@ -4,6 +4,7 @@ import { parseCsv, csvToJson, jsonToCsv, transformText } from './text-tools.mjs'
 import { pageUrl, imageUrl, extractPhotos } from './photos.mjs';
 import { tools } from './catalog.mjs';
 import { mediaTargets } from './convert.mjs';
+import { sources } from './sources.mjs';
 
 test('CSV handles commas, quotes and multiline fields', () => {
   const rows = [{ name: 'A, B', note: 'one\n"two"' }, { name: 'C', note: '' }];
@@ -30,6 +31,25 @@ test('extracts post images and decodes HTML metadata', () => {
   const json = { imagePost: { images: [{ imageURL: { urlList: ['https://a.tiktokcdn.com/1.jpg'] } }] } };
   assert.deepEqual(extractPhotos('<script type="application/json">' + JSON.stringify(json) + '</script>'),
     ['https://a.tiktokcdn.com/1.jpg']);
+});
+
+test('recognizes public Pinterest pins and rejects unrelated hosts', () => {
+  assert.equal(sources['www.dailymotion.com'], 'Dailymotion');
+  assert.equal(pageUrl('https://www.pinterest.com/pin/123/'), 'https://www.pinterest.com/pin/123/');
+  assert.equal(pageUrl('https://pin.it/abc'), 'https://pin.it/abc');
+  assert.equal(imageUrl('https://i.pinimg.com/736x/a.jpg'), 'https://i.pinimg.com/736x/a.jpg');
+  assert.throws(() => pageUrl('https://pinterest.com.example.org/pin/123/'));
+});
+
+test('does not present video posters as photos and selects the largest image', () => {
+  const poster = '<meta property="og:image" content="https://i.pinimg.com/a.jpg">';
+  assert.deepEqual(extractPhotos(poster + '<meta property="og:video" content="https://example.org/v">'), []);
+  assert.deepEqual(extractPhotos(poster, true), []);
+  const json = { carousel_media: [{ image_versions2: { candidates: [
+    { width: 100, url: 'https://a.fbcdn.net/small.jpg' },
+    { width: 1000, url: 'https://a.fbcdn.net/large.jpg' }
+  ] } }] };
+  assert.deepEqual(extractPhotos('<script>' + JSON.stringify(json) + '</script>'), ['https://a.fbcdn.net/large.jpg']);
 });
 test('catalog routes are unique and media outputs exist', () => {
   assert.equal(new Set(tools.map(t => t.path)).size, tools.length);
