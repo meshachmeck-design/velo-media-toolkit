@@ -1,0 +1,7 @@
+.venv/
+node_modules/
+*.log
+.env
+.env.*
+velo-deploy.zip
+__pycache__/

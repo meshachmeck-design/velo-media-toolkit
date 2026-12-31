@@ -1,0 +1,17 @@
+*
+!Dockerfile
+!index.html
+!style.css
+!app.js
+!tools.js
+!catalog.mjs
+!text-tools.mjs
+!server.mjs
+!metadata.mjs
+!photos.mjs
+!convert.mjs
+!limits.mjs
+!favicon.svg
+!extension.zip
+!icons
+!icons/**
